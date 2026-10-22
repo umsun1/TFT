@@ -21,7 +21,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.HttpClientErrorException;
 
 import com.tft.web.ratelimit.RiotRateLimitedException;
-import com.tft.web.repository.ParticipantRepository;
 import com.tft.web.service.MatchService;
 import com.tft.web.service.SummonerService;
 
@@ -39,7 +38,6 @@ class MainControllerTest {
         MainController controller = new MainController();
         ReflectionTestUtils.setField(controller, "summonerService", summonerService);
         ReflectionTestUtils.setField(controller, "matchService", matchService);
-        ReflectionTestUtils.setField(controller, "participantRepository", mock(ParticipantRepository.class));
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
 
@@ -72,6 +70,16 @@ class MainControllerTest {
         mockMvc.perform(get("/summoner/kr/nobody/KR1"))
                 .andExpect(redirectedUrl("/"))
                 .andExpect(flash().attribute("errorMessage", "소환사를 찾을 수 없습니다."));
+    }
+
+    @Test
+    void unexpectedErrorDoesNotLeakInternalMessage() throws Exception {
+        when(summonerService.getSummonerData(anyString(), anyString(), anyString(), any()))
+                .thenThrow(new IllegalStateException("jdbc:mysql://tft_mysql:3306 connection refused"));
+
+        mockMvc.perform(get("/summoner/kr/someone/KR1"))
+                .andExpect(redirectedUrl("/"))
+                .andExpect(flash().attribute("errorMessage", not(containsString("jdbc"))));
     }
 
     @Test

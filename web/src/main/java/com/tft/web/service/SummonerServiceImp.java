@@ -343,41 +343,4 @@ public class SummonerServiceImp implements SummonerService {
         return riotApiClient.getAccountByRiotId(gameName, tagLine);
     }
 
-    // 플레이어 평균 등수 계산
-    public double getAveragePlacement(String puuid) {
-        // 1. DB에서 이 유저의 시즌 16 참가 기록만 가져옴
-        List<Participant> seasonMatches = participantRepository.findByPaPuuidAndGameInfo_GaDatetimeAfter(puuid,
-                LocalDateTime.of(2026, 4, 15, 0, 0)); // 시즌 시작일 기준)
-
-        if (seasonMatches.isEmpty())
-            return 0.0;
-
-        // 2. 등수 합산 및 평균 계산
-        int totalRank = seasonMatches.stream()
-                .mapToInt(Participant::getPaPlacement)
-                .sum();
-
-        return (double) totalRank / seasonMatches.size();
-    }
-
-    // 플레이어 승률(1등 확률) 계산
-    public Map<String, Object> getWinStatistics(String puuid) {
-        // 1. 시즌 전체 매치 기록 조회
-        List<Participant> seasonMatches = participantRepository.findByPaPuuid(puuid); // 시즌 필터 포함된 쿼리 권장
-
-        if (seasonMatches.isEmpty()) {
-            return Map.of("winCount", 0L, "winRate", 0.0);
-        }
-
-        // 2. 1등 횟수 계산
-        long winCount = seasonMatches.stream()
-                .filter(p -> p.getPaPlacement() == 1)
-                .count();
-
-        // 3. 승률 계산 (1등 횟수 / 전체 판수 * 100)
-        double winRate = (double) winCount / seasonMatches.size() * 100.0;
-
-        return Map.of("winCount", winCount, "winRate", winRate);
-    }
-
 }

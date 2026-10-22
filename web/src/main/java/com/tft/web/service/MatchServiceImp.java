@@ -61,49 +61,6 @@ public class MatchServiceImp implements MatchService {
     private ParticipantRepository participantRepository;
 
     @Override
-    public List<String> getMatchIds(String puuid) {
-        return getMatchIds(puuid, 20); // 기본적으로 최근 20개만 가져옴
-    }
-
-    // API 호출하여 시즌 16 게임 중 puuid 소환사의 matchId를 count개 만큼 가져옴.
-    public List<String> getMatchIds(String puuid, int count) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.set("X-Riot-Token", apiKey);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        long seasonStartEpoch = 1787691600L; // 2026년 8월 26일 기준
-
-        try {
-            // startTime을 추가하여 전시즌 데이터 유입 방지
-            String url = "https://asia.api.riotgames.com/tft/match/v1/matches/by-puuid/" + puuid 
-                    + "/ids?start=0&count=" + count
-                    + "&startTime=" + seasonStartEpoch;
-
-            ResponseEntity<List<String>> response = restTemplate.exchange(
-                    url, HttpMethod.GET, entity,
-                    new org.springframework.core.ParameterizedTypeReference<List<String>>() {}
-            );
-
-            return response.getBody() != null ? response.getBody() : new ArrayList<>();
-        } catch (Exception e) {
-            System.err.println("매치 ID 조회 실패: " + e.getMessage());
-            return new ArrayList<>();
-        }
-    }
-
-    @Override
-    public List<MatchApiDto> getMatchDetail(List<String> matchIds, String myPuuid) {
-        List<MatchApiDto> result = new ArrayList<>();
-        for (String matchId : matchIds) {
-            MatchApiDto dto = getSingleMatchDetail(matchId, myPuuid);
-            if (dto != null) {
-                result.add(dto);
-            }
-        }
-        return result;
-    }
-
-    @Override
     public MatchApiDto getMatchDetailById(String matchId, String myPuuid) {
         // 기존 로직 재사용: DB(findByGaId) 우선 조회 -> 없으면 Riot API 호출
         return getSingleMatchDetail(matchId, myPuuid != null ? myPuuid : "");

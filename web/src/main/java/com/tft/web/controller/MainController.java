@@ -19,6 +19,9 @@ import com.tft.web.model.dto.UnitDto;
 import com.tft.web.service.MatchService;
 import com.tft.web.service.SummonerService;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Controller
 public class MainController {
 	
@@ -27,20 +30,6 @@ public class MainController {
 
 	@Autowired
 	MatchService matchService;
-
-	@Autowired
-	private com.tft.web.repository.ParticipantRepository participantRepository;
-
-	@GetMapping("/api/summoner/search-tag/{name}")
-	@org.springframework.web.bind.annotation.ResponseBody
-	public String searchTag(@PathVariable String name) {
-		List<com.tft.web.domain.Participant> participants = participantRepository.findByPaName(name);
-		if (participants != null && !participants.isEmpty()) {
-			// 가장 최근 전적이 있는 유저의 태그를 반환
-			return participants.get(0).getPaTag();
-		}
-		return "KR1"; // 못 찾으면 기본값
-	}
 
 	@GetMapping("/")
 	public String main(Model model) {
@@ -89,7 +78,9 @@ public class MainController {
 			redirectAttributes.addFlashAttribute("errorMessage", "Riot API 요청 한도가(Rate Limit) 일시적으로 초과되었습니다. 잠시 후 다시 검색해주세요.");
 			return "redirect:/";
 		} catch (Exception e) {
-			redirectAttributes.addFlashAttribute("errorMessage", "검색 중 알 수 없는 오류가 발생했습니다: " + e.getMessage());
+			// 예외 메시지에는 DB 주소 같은 내부 정보가 들어 있을 수 있어 로그에만 남긴다
+			log.error("Summoner search failed: {}#{}", gameName, tagLine, e);
+			redirectAttributes.addFlashAttribute("errorMessage", "검색 중 알 수 없는 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
 			return "redirect:/";
 		}
 	}

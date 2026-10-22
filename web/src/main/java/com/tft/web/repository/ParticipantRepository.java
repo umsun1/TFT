@@ -13,26 +13,11 @@ import com.tft.web.model.dto.MatchApiDto;
 @Repository
 public interface ParticipantRepository extends JpaRepository<Participant, Integer> {
 
-        List<Participant> findByPaPuuidAndGameInfo_GaDatetimeAfter(String puuid, LocalDateTime of);
-
-    
-
-        List<Participant> findByPaPuuid(String puuid);
-
-    
-
-        Page<MatchApiDto> findByPaPuuidOrderByGameInfo_GaDatetimeDesc(String puuid, Pageable pageable);
-
         @org.springframework.data.jpa.repository.Query("SELECT p FROM Participant p JOIN FETCH p.gameInfo WHERE p.paPuuid = :puuid ORDER BY p.gameInfo.gaDatetime DESC")
         Page<Participant> findByPaPuuidOrderByGameInfoGaDatetimeDesc(String puuid, org.springframework.data.domain.Pageable pageable);
 
         @org.springframework.data.jpa.repository.Query("SELECT p FROM Participant p JOIN FETCH p.gameInfo WHERE p.paPuuid = :puuid AND p.gameInfo.queueId = :queueId ORDER BY p.gameInfo.gaDatetime DESC")
         Page<Participant> findByPaPuuidAndGameInfo_QueueIdOrderByGameInfo_GaDatetimeDesc(String puuid, Integer queueId, org.springframework.data.domain.Pageable pageable);
-
-        int countByPaPuuid(String puuid);
-
-        @org.springframework.data.jpa.repository.Query("SELECT p FROM Participant p WHERE p.paName = :name ORDER BY p.gameInfo.gaDatetime DESC")
-        List<Participant> findByPaName(String name);
 
     @org.springframework.data.jpa.repository.Query("SELECT " +
            "COUNT(p) as totalCount, " +
