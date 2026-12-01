@@ -43,6 +43,9 @@ public class SummonerServiceImp implements SummonerService {
     @Autowired
     private LpHistoryRepository lpHistoryRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
+    private String seasonStart;
+
     @Override
     @org.springframework.transaction.annotation.Transactional
     public SummonerProfileDto getSummonerData(String server, String gameName, String tagLine, Integer queueId) {
@@ -88,8 +91,9 @@ public class SummonerServiceImp implements SummonerService {
         profile.setPuuid(puuid);
         profile.setLeagueStatus(leagueStatus);
 
-        // 1. 전체 통계 계산 (DB 기반 - SQL 집계). 리그 조회 성공 여부와 무관하게 계산한다.
-        SummonerStatsDto stats = participantRepository.getSummonerStats(puuid, queueId == null ? 0 : queueId);
+        // 1. 현재 시즌 통계 계산 (DB 기반 - SQL 집계). 리그 조회 성공 여부와 무관하게 계산한다.
+        SummonerStatsDto stats = participantRepository.getSummonerStats(puuid, queueId == null ? 0 : queueId,
+                LocalDateTime.parse(seasonStart));
 
         if (stats != null && stats.getTotalCount() != null && stats.getTotalCount() > 0) {
             profile.setAvgPlacement(stats.getAvgPlacement());
@@ -252,7 +256,8 @@ public class SummonerServiceImp implements SummonerService {
     }
 
     private void loadLpHistoryData(SummonerProfileDto profile, String puuid) {
-        List<LpHistory> historyList = lpHistoryRepository.findTop15ByPuuidOrderByCreatedAtDesc(puuid);
+        List<LpHistory> historyList = lpHistoryRepository.findTop15ByPuuidAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(
+                puuid, LocalDateTime.parse(seasonStart));
         Collections.reverse(historyList);
 
         profile.setLpHistory(historyList.stream()

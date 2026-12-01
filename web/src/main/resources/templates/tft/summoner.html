@@ -34,7 +34,7 @@
 							<!-- 소환사 아이콘 (합체 완료: 26px) -->
 							<div class="w-20 h-20 bg-blue-900/20 rounded-full flex items-center justify-center border-2 border-blue-500 shadow-[0_0_20px_rgba(59,130,246,0.6)] overflow-hidden relative z-0"
 								style="top: 26px;">
-								<img th:src="'http://ddragon.leagueoflegends.com/cdn/16.18.1/img/profileicon/' + ${profile.profileIconId} + '.png'"
+								<img th:src="'https://ddragon.leagueoflegends.com/cdn/' + ${@tftStaticDataServiceImp.getVersion()} + '/img/profileicon/' + ${profile.profileIconId} + '.png'"
 									alt="프로필 아이콘" loading="lazy" class="w-full h-full object-cover rounded-full">
 							</div>
 

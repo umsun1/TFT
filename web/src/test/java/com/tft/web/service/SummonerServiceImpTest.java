@@ -53,6 +53,7 @@ class SummonerServiceImpTest {
         ReflectionTestUtils.setField(service, "participantRepository", participantRepository);
         ReflectionTestUtils.setField(service, "redisQueueService", redisQueueService);
         ReflectionTestUtils.setField(service, "lpHistoryRepository", lpHistoryRepository);
+        ReflectionTestUtils.setField(service, "seasonStart", "2026-12-02T00:00:00");
 
         RiotAccountDto account = new RiotAccountDto();
         account.setGameName("테스터");
@@ -71,9 +72,9 @@ class SummonerServiceImpTest {
         when(stats.getAvgPlacement()).thenReturn(3.5);
         when(stats.getWinCount()).thenReturn(8L);
         when(stats.getTop4Count()).thenReturn(24L);
-        when(participantRepository.getSummonerStats(PUUID, 1100)).thenReturn(stats);
+        when(participantRepository.getSummonerStats(PUUID, 1100, java.time.LocalDateTime.of(2026, 12, 2, 0, 0))).thenReturn(stats);
         when(participantRepository.findRecentMatchesByPuuid(anyString(), anyInt(), any())).thenReturn(List.of());
-        when(lpHistoryRepository.findTop15ByPuuidOrderByCreatedAtDesc(PUUID)).thenReturn(new ArrayList<>());
+        when(lpHistoryRepository.findTop15ByPuuidAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(any(), any())).thenReturn(new ArrayList<>());
     }
 
     private SummonerProfileDto search() {

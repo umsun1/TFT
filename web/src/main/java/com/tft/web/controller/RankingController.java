@@ -20,7 +20,10 @@ public class RankingController {
 
     private final LpHistoryRepository lpHistoryRepository;
     private final ParticipantRepository participantRepository;
-    // private final TftStaticDataService staticDataService;
+    private final com.tft.web.service.TftStaticDataService staticDataService;
+
+    @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
+    private String seasonStart;
 
     @GetMapping("/ranking")
     public String ranking(@org.springframework.web.bind.annotation.RequestParam(defaultValue = "1") int page,
@@ -28,7 +31,7 @@ public class RankingController {
         int pageSize = 100;
 
         // 1. 랭킹 데이터 조회 (최대 300명)
-        List<LpHistory> allHistories = lpHistoryRepository.findTopRankers();
+        List<LpHistory> allHistories = lpHistoryRepository.findTopRankers(java.time.LocalDateTime.parse(seasonStart));
 
         int totalElements = allHistories.size();
         int totalPages = (int) Math.ceil((double) totalElements / pageSize);
@@ -79,7 +82,7 @@ public class RankingController {
             String tag = "KR1";
             // DB에 수집된 프로필 아이콘이 있으면 사용, 없으면 여전히 29 (기본값)
             int iconId = h.getProfileIconId() > 0 ? h.getProfileIconId() : 29;
-            String iconUrl = "https://ddragon.leagueoflegends.com/cdn/16.8.1/img/profileicon/" + iconId + ".png";
+            String iconUrl = "https://ddragon.leagueoflegends.com/cdn/" + staticDataService.getVersion() + "/img/profileicon/" + iconId + ".png";
 
             // Map에서 소환사명 등 정보 조회
             if (pMap.containsKey(h.getPuuid())) {

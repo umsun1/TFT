@@ -24,7 +24,8 @@ public class RiotMatchDetailResponse {
     public static class Info {
         private Long game_datetime;
         private String game_version;
-        
+        private Integer tft_set_number;
+
         @JsonProperty("queueId")
         private Integer queue_id;
         

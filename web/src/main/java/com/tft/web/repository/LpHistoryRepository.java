@@ -8,7 +8,7 @@ import java.util.List;
 
 @Repository
 public interface LpHistoryRepository extends JpaRepository<LpHistory, Long> {
-    List<LpHistory> findTop15ByPuuidOrderByCreatedAtDesc(String puuid);
+    List<LpHistory> findTop15ByPuuidAndCreatedAtGreaterThanEqualOrderByCreatedAtDesc(String puuid, java.time.LocalDateTime seasonStart);
     
     // 가장 최근 기록 하나 가져오기
     LpHistory findTopByPuuidOrderByCreatedAtDesc(String puuid);
@@ -18,7 +18,7 @@ public interface LpHistoryRepository extends JpaRepository<LpHistory, Long> {
         FROM (
             SELECT *, ROW_NUMBER() OVER (PARTITION BY puuid ORDER BY created_at DESC) as rn
             FROM lp_history
-            WHERE created_at >= '2026-04-15 00:00:00'
+            WHERE created_at >= :seasonStart
         ) t
         WHERE t.rn = 1
         ORDER BY 
@@ -45,5 +45,5 @@ public interface LpHistoryRepository extends JpaRepository<LpHistory, Long> {
             lp DESC
         LIMIT 300
         """, nativeQuery = true)
-    List<LpHistory> findTopRankers();
+    List<LpHistory> findTopRankers(@org.springframework.data.repository.query.Param("seasonStart") java.time.LocalDateTime seasonStart);
 }

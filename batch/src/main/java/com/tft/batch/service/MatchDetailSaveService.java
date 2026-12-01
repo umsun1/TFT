@@ -44,6 +44,7 @@ public class MatchDetailSaveService {
         gameInfo.setGaDatetime(gameDateTime);
         gameInfo.setGaVersion(info.getGame_version());
         gameInfo.setQueueId(info.getQueue_id());
+        gameInfo.setGaSetNumber(info.getTft_set_number());
 
         for (RiotMatchDetailResponse.Participant pDto : info.getParticipants()) {
             Participant p = new Participant();

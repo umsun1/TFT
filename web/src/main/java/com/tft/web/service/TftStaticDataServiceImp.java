@@ -47,12 +47,27 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
 
     private Map<String, UnitDetailData> unitDetailMap = new HashMap<>();
 
-    private final String VERSION = "16.18.1";
+    // 시작할 때 versions.json의 최신 버전으로 바뀐다. 실패하면 이 값을 쓴다
+    private String VERSION = "16.23.1";
+
+    @Override
+    public String getVersion() {
+        return VERSION;
+    }
 
     @PostConstruct
     public void init() {
         try {
             RestTemplate restTemplate = new RestTemplate();
+            // 0. 최신 패치 버전 (새 시즌 챔피언·시너지가 들어 있는 버전)
+            try {
+                String[] versions = restTemplate.getForObject(
+                        "https://ddragon.leagueoflegends.com/api/versions.json", String[].class);
+                if (versions != null && versions.length > 0) VERSION = versions[0];
+            } catch (Exception e) {
+                System.err.println("DDragon 버전 조회 실패, " + VERSION + " 사용: " + e.getMessage());
+            }
+            System.out.println(">>> DDragon 버전: " + VERSION);
             // 1. 전설이
             loadTacticianData(restTemplate);
             // 2. 유닛(챔피언)

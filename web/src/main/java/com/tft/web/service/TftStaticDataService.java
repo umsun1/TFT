@@ -5,6 +5,7 @@ import java.util.List;
 import com.tft.web.model.dto.ChampionDto;
 
 public interface TftStaticDataService {
+    String getVersion();
     String getTacticianImgUrl(int itemId);
     String getUnitImgUrl(String characterId);
     String getItemImgUrl(int itemId);

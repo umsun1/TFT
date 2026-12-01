@@ -25,8 +25,8 @@ public interface ParticipantRepository extends JpaRepository<Participant, Intege
            "SUM(CASE WHEN p.paPlacement = 1 THEN 1L ELSE 0L END) as winCount, " +
            "SUM(CASE WHEN p.paPlacement <= 4 THEN 1L ELSE 0L END) as top4Count " +
            "FROM Participant p JOIN p.gameInfo g " +
-           "WHERE p.paPuuid = :puuid AND (:queueId = 0 OR g.queueId = :queueId)")
-    com.tft.web.model.dto.SummonerStatsDto getSummonerStats(@org.springframework.data.repository.query.Param("puuid") String puuid, @org.springframework.data.repository.query.Param("queueId") Integer queueId);
+           "WHERE p.paPuuid = :puuid AND (:queueId = 0 OR g.queueId = :queueId) AND g.gaDatetime >= :seasonStart")
+    com.tft.web.model.dto.SummonerStatsDto getSummonerStats(@org.springframework.data.repository.query.Param("puuid") String puuid, @org.springframework.data.repository.query.Param("queueId") Integer queueId, @org.springframework.data.repository.query.Param("seasonStart") java.time.LocalDateTime seasonStart);
 
     @org.springframework.data.jpa.repository.Query("SELECT p FROM Participant p JOIN FETCH p.gameInfo WHERE p.paPuuid = :puuid AND (:queueId = 0 OR p.gameInfo.queueId = :queueId) ORDER BY p.gameInfo.gaDatetime DESC")
     List<Participant> findRecentMatchesByPuuid(@org.springframework.data.repository.query.Param("puuid") String puuid, @org.springframework.data.repository.query.Param("queueId") Integer queueId, org.springframework.data.domain.Pageable pageable);

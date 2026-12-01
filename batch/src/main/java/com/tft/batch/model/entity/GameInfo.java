@@ -38,6 +38,10 @@ public class GameInfo {
     @Column(name = "queue_id")
     private Integer queueId;
 
+    // Riot tft_set_number. 시즌(세트)별로 경기를 나누는 기준
+    @Column(name = "ga_set_number")
+    private Integer gaSetNumber;
+
     @OneToMany(mappedBy = "gameInfo", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Participant> participants = new ArrayList<>();
 }

@@ -33,6 +33,9 @@ public class MatchFetchService {
     private final com.tft.batch.client.RiotLeagueClient riotLeagueClient;
     private final com.tft.batch.repository.LpHistoryRepository lpHistoryRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
+    private String seasonStart;
+
     // 트랜잭션은 저장 단계(MatchDetailSaveService)에만 둔다. 여기서 열면 외부 API 호출 동안 DB 커넥션을 잡고 있게 된다.
     public void fetchNext() {
         // 한도가 찼거나 429로 차단된 동안에는 작업을 꺼내지 않고 이번 주기를 건너뜁니다.
@@ -120,11 +123,12 @@ public class MatchFetchService {
     }
 
     public void processSummoner(RedisQueueService.QueueTask queue) {
-        log.info("Fetching ALL match IDs for PUUID={} since Season Start (Aug 26)", queue.id);
+        log.info("Fetching ALL match IDs for PUUID={} since season start {}", queue.id, seasonStart);
 
         java.util.List<String> allMatchIds = new java.util.ArrayList<>();
         int start = 0;
-        long seasonStartEpoch = 1787691600L; // 시즌 18 시작: 2026년 8월 26일 00:00 KST
+        long seasonStartEpoch = java.time.LocalDateTime.parse(seasonStart)
+                .atZone(java.time.ZoneId.of("Asia/Seoul")).toEpochSecond();
 
         // 1. Riot API에서 매치 ID 리스트 수집
         while (true) {

@@ -27,12 +27,18 @@ public class MetaAnalysisService {
     private final MetaDeckRepository metaDeckRepository;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
+    private String seasonStart;
+
     @Transactional
     public void analyzeMeta() {
         log.info("Starting Sophisticated Meta Analysis...");
         
+        // 최근 3일, 단 시즌 시작 전 경기는 빼서 지난 시즌 덱이 섞이지 않게 한다
         LocalDateTime threeDaysAgo = LocalDateTime.now().minusDays(3);
-        List<Participant> participants = participantRepository.findAllWithTraits(threeDaysAgo);
+        LocalDateTime season = LocalDateTime.parse(seasonStart);
+        LocalDateTime from = threeDaysAgo.isAfter(season) ? threeDaysAgo : season;
+        List<Participant> participants = participantRepository.findAllWithTraits(from);
         
         if (participants.isEmpty()) {
             log.info("No match data found.");
