@@ -112,10 +112,8 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
             // entry.getKey() 대신 노드 안의 "id" 필드를 가져옵니다.
             String realId = unitNode.get("id").asText(); // "TFT15_Aatrox"
 
-            // 시즌 17 기물만 필터링 (TFT17으로 시작하는 것만)
-            if (!realId.startsWith("TFT17"))
-                return;
-
+            // 지난 세트 경기의 챔피언도 보여야 하므로 전 세트를 담는다.
+            // 배치툴 목록(allChampions)은 CDragon의 현재 세트로 만든다 (loadCDragonData)
             String imgFull = unitNode.get("image").get("full").asText();
             String koName = unitNode.get("name").asText();
             int cost = unitNode.has("tier") ? unitNode.get("tier").asInt() : 1;
@@ -123,20 +121,6 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
             unitMap.put(realId, imgFull);
             unitNameMap.put(realId, koName);
             unitCostMap.put(realId, cost);
-
-            // ChampionDto 생성 및 리스트 추가
-            java.util.List<String> traits = new java.util.ArrayList<>();
-            if (unitNode.has("traits")) {
-                unitNode.get("traits").forEach(t -> traits.add(t.asText()));
-            }
-
-            allChampions.add(com.tft.web.model.dto.ChampionDto.builder()
-                    .id(realId)
-                    .name(koName)
-                    .cost(cost)
-                    .imgUrl("https://ddragon.leagueoflegends.com/cdn/" + VERSION + "/img/tft-champion/" + imgFull)
-                    .traits(traits)
-                    .build());
         });
 
         // 티버 수동 추가 (소환수라 JSON에 없을 수 있음) (16시즌 끝나서 무의미해짐)
@@ -150,9 +134,6 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
         // .traits(java.util.List.of())
         // .build());
         // }
-
-        // 코스트 오름차순 정렬
-        allChampions.sort(java.util.Comparator.comparingInt(com.tft.web.model.dto.ChampionDto::getCost));
 
         System.out.println("- 유닛 데이터 로드 완료 (" + unitMap.size() + "개)");
     }
@@ -245,6 +226,10 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
 
                             if (!apiName.isEmpty()) {
                                 unitDetailMap.put(apiName, detail);
+                                // DDragon에 없는 세트(예: 시즌 18의 DA_ 챔피언)의 코스트 보충
+                                if (champ.path("cost").asInt() > 0) {
+                                    unitCostMap.putIfAbsent(apiName, champ.path("cost").asInt());
+                                }
                                 // DDragon에 없는 소환수(비아, 바이엔 등) 대비 이름/초상화 보충
                                 if (!unitNameMap.containsKey(apiName)) {
                                     unitNameMap.put(apiName, champ.path("name").asText());
@@ -266,14 +251,79 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
                             if (!apiName.isEmpty() && !desc.isEmpty()) {
                                 traitDescMap.put(apiName, desc);
                             }
+                            // DDragon에 없는 세트(예: DA_18_Elderwood)의 시너지 이름·아이콘 보충
+                            if (!apiName.isEmpty()) {
+                                traitNameMap.putIfAbsent(apiName, trait.path("name").asText(apiName));
+                                String icon = trait.path("icon").asText();
+                                if (!icon.isEmpty()) {
+                                    traitMap.putIfAbsent(apiName, "https://raw.communitydragon.org/latest/game/"
+                                            + icon.toLowerCase().replace(".dds", ".png").replace(".tex", ".png"));
+                                }
+                            }
                         }
                     }
                 });
+                for (com.tft.web.model.dto.ChampionDto c : currentSetChampions(sets, this::getUnitImgUrl)) {
+                    UnitDetailData d = unitDetailMap.get(c.getId());
+                    if (d != null) {
+                        c.setSkillName(d.skillName);
+                        c.setSkillIcon(cdragonGameUrl(d.skillIcon));
+                        c.setDesc(d.desc);
+                        c.setInitialMana(d.initialMana);
+                        c.setMana(d.mana);
+                    }
+                    allChampions.add(c);
+                }
             }
-            System.out.println("- CDragon 정적 데이터(설명) 로드 완료");
+            System.out.println("- CDragon 정적 데이터(설명) 로드 완료, 배치툴 챔피언 " + allChampions.size() + "명");
         } catch (Exception e) {
             System.err.println("CDragon JSON 로드 중 에러: " + e.getMessage());
         }
+    }
+
+    /**
+     * 배치툴에 보여 줄 현재 세트 챔피언. CDragon sets 중 번호가 가장 큰 세트를 현재 세트로 본다.
+     * 코스트 1~5이고 시너지가 있는 챔피언만 남겨 소환수·훈련 봇 등을 뺀다.
+     */
+    static java.util.List<com.tft.web.model.dto.ChampionDto> currentSetChampions(
+            JsonNode sets, java.util.function.Function<String, String> imgUrl) {
+        String current = null;
+        for (java.util.Iterator<String> it = sets.fieldNames(); it.hasNext();) {
+            String key = it.next();
+            if (key.matches("\\d+") && (current == null || Integer.parseInt(key) > Integer.parseInt(current))) {
+                current = key;
+            }
+        }
+        java.util.List<com.tft.web.model.dto.ChampionDto> result = new java.util.ArrayList<>();
+        if (current == null) return result;
+
+        for (JsonNode champ : sets.get(current).path("champions")) {
+            int cost = champ.path("cost").asInt();
+            java.util.List<String> traits = new java.util.ArrayList<>();
+            champ.path("traits").forEach(t -> traits.add(t.asText()));
+            if (cost < 1 || cost > 5 || traits.isEmpty()) continue;
+
+            String apiName = champ.path("apiName").asText();
+            // DDragon 이미지는 1024x512 가로 스플래시라 정사각형 카드에서 얼굴이 잘린다. 정사각형 초상화 우선
+            String square = cdragonGameUrl(champ.path("squareIcon").asText());
+            result.add(com.tft.web.model.dto.ChampionDto.builder()
+                    .id(apiName)
+                    .name(champ.path("name").asText())
+                    .cost(cost)
+                    .imgUrl(square.isEmpty() ? imgUrl.apply(apiName) : square)
+                    .traits(traits)
+                    .build());
+        }
+        result.sort(java.util.Comparator.comparingInt(com.tft.web.model.dto.ChampionDto::getCost));
+        return result;
+    }
+
+    /** CDragon 게임 에셋 경로(.tex/.dds)를 내려받을 수 있는 png 주소로 바꾼다. 비어 있으면 빈 문자열 */
+    static String cdragonGameUrl(String assetPath) {
+        // 시즌 18 데이터처럼 경로 대신 "none"/"null"이 오는 경우가 있다
+        if (assetPath == null || !assetPath.contains("/")) return "";
+        return "https://raw.communitydragon.org/latest/game/"
+                + assetPath.toLowerCase().replace(".dds", ".png").replace(".tex", ".png");
     }
 
     private String formatNumber(double val) {
@@ -427,6 +477,8 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
         if (fileName == null) {
             fileName = traitName + ".png";
         }
+        if (fileName.startsWith("http"))
+            return fileName;
         return "https://ddragon.leagueoflegends.com/cdn/" + VERSION + "/img/tft-trait/" + fileName;
     }
 

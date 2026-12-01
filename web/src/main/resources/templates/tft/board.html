@@ -68,8 +68,7 @@
         .placed-unit img { 
             width: 100%; 
             height: 100%; 
-            object-fit: cover; 
-            object-position: 90% 50%; /* 요청하신 위치 값 적용 */
+            object-fit: cover;
         }
         
         .champ-card {
@@ -156,10 +155,16 @@
                              th:data-cost="${champ.cost}"
                              th:data-traits="${#strings.listJoin(champ.traits, ',')}"
                              th:data-img="${champ.imgUrl}"
+                             th:data-skill="${champ.skillName}"
+                             th:data-skill-icon="${champ.skillIcon}"
+                             th:data-desc="${champ.desc}"
+                             th:data-mana="${champ.mana > 0} ? ${champ.initialMana + ' / ' + champ.mana} : ''"
                              draggable="true"
-                             ondragstart="handleDragStart(event, this)"
-                             onclick="handleChampClick(this)">
-                            <img th:src="${champ.imgUrl}" class="w-full h-full object-cover object-[90%_50%] pointer-events-none">
+                             ondragstart="hideChampTooltip(); handleDragStart(event, this)"
+                             onclick="handleChampClick(this)"
+                             onmouseenter="showChampTooltip(this)"
+                             onmouseleave="hideChampTooltip()">
+                            <img th:src="${champ.imgUrl}" th:alt="${champ.name}" class="w-full h-full object-cover pointer-events-none">
                             <div class="absolute bottom-0 w-full bg-black/80 text-[10px] text-center text-white truncate px-1 py-1 font-medium pointer-events-none" th:text="${champ.name}"></div>
                         </div>
                     </div>
@@ -184,7 +189,54 @@
         </aside>
     </div>
 
+    <!-- 챔피언 호버 설명: 목록이 스크롤 영역이라 카드 안에 두면 잘리므로 화면 위에 하나만 띄운다 -->
+    <div id="champ-tooltip" role="tooltip" class="hidden fixed z-[200] w-72 bg-gray-900 text-white rounded-lg border border-gray-600 shadow-2xl text-xs pointer-events-none">
+        <div class="p-2 border-b border-gray-700">
+            <span id="tt-name" class="font-bold text-sm text-yellow-500"></span>
+            <span id="tt-cost" class="ml-1 text-gray-400"></span>
+            <div id="tt-traits" class="mt-1 text-[10px] text-gray-400"></div>
+        </div>
+        <div class="p-2 flex flex-col gap-2">
+            <div class="flex items-start gap-2">
+                <img id="tt-skill-icon" class="w-8 h-8 rounded border border-gray-700 bg-gray-800" alt="">
+                <div class="flex flex-col">
+                    <span id="tt-skill" class="font-bold text-orange-300 text-sm"></span>
+                    <span id="tt-mana" class="text-blue-300 font-mono font-bold"></span>
+                </div>
+            </div>
+            <div id="tt-desc" class="text-gray-300 leading-relaxed"></div>
+        </div>
+    </div>
+
     <script th:inline="javascript">
+        function showChampTooltip(el) {
+            const tt = document.getElementById('champ-tooltip');
+            const d = el.dataset;
+            document.getElementById('tt-name').textContent = d.name;
+            document.getElementById('tt-cost').textContent = d.cost + '코스트';
+            document.getElementById('tt-traits').textContent = (d.traits || '').split(',').join(' · ');
+            document.getElementById('tt-skill').textContent = d.skill || '';
+            document.getElementById('tt-mana').textContent = d.mana ? '마나: ' + d.mana : '';
+            const icon = document.getElementById('tt-skill-icon');
+            icon.style.display = d.skillIcon ? '' : 'none';
+            if (d.skillIcon) icon.src = d.skillIcon;
+            // 설명은 CDragon이 준 색상 태그(span)를 포함한다. 전적 페이지의 th:utext와 같은 데이터
+            document.getElementById('tt-desc').innerHTML = d.desc || '';
+
+            tt.classList.remove('hidden');
+            const r = el.getBoundingClientRect();
+            const w = tt.offsetWidth, h = tt.offsetHeight;
+            let left = r.right + 8;
+            if (left + w > window.innerWidth - 8) left = r.left - w - 8;
+            let top = Math.min(Math.max(8, r.top), window.innerHeight - h - 8);
+            tt.style.left = Math.max(8, left) + 'px';
+            tt.style.top = top + 'px';
+        }
+
+        function hideChampTooltip() {
+            document.getElementById('champ-tooltip').classList.add('hidden');
+        }
+
         // --- State Management ---
         let activeUnits = []; 
         let currentSelection = null; 
@@ -254,7 +306,6 @@
             img.style.width = "100%";
             img.style.height = "100%";
             img.style.objectFit = "cover";
-            img.style.objectPosition = "90% 50%"; 
             
             unitDiv.appendChild(img);
             content.appendChild(unitDiv);
