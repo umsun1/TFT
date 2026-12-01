@@ -27,6 +27,9 @@ public class MetaAnalysisService {
     private final MetaDeckRepository metaDeckRepository;
     private final ObjectMapper objectMapper;
 
+    // 이보다 적게 쓰인 덱은 우연(5판 중 1등 2번이면 S티어)에 휘둘리므로 티어표에서 뺀다
+    static final int MIN_GAMES = 20;
+
     @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
     private String seasonStart;
 
@@ -38,8 +41,10 @@ public class MetaAnalysisService {
         LocalDateTime threeDaysAgo = LocalDateTime.now().minusDays(3);
         LocalDateTime season = LocalDateTime.parse(seasonStart);
         LocalDateTime from = threeDaysAgo.isAfter(season) ? threeDaysAgo : season;
-        List<Participant> participants = participantRepository.findAllWithTraits(from);
-        
+        List<Participant> participants = participantRepository.findRankedWithTraits(from);
+
+        // 분석할 경기가 없어도 비운다. 그래야 새 시즌 첫날 지난 시즌 덱이 남지 않는다
+        metaDeckRepository.deleteAll();
         if (participants.isEmpty()) {
             log.info("No match data found.");
             return;
@@ -57,16 +62,13 @@ public class MetaAnalysisService {
             }
         }
 
-        // 2. 초기화
-        metaDeckRepository.deleteAll();
-
         // 3. 덱 통계 계산
         List<MetaDeck> newDecks = new ArrayList<>();
         double totalGames = participants.size() / 8.0;
 
         for (Map.Entry<String, List<Participant>> entry : deckGroups.entrySet()) {
             List<Participant> group = entry.getValue();
-            if (group.size() < 5) continue; // 표본 최소 5개
+            if (group.size() < MIN_GAMES) continue;
 
             String mainTrait = entry.getKey();
             
@@ -90,6 +92,8 @@ public class MetaAnalysisService {
                         .winRate((double) wins / group.size() * 100.0)
                         .top4Rate((double) top4 / group.size() * 100.0)
                         .pickRate((double) group.size() / totalGames * 100.0)
+                        .games(group.size())
+                        .analyzedGames((int) Math.round(totalGames))
                         .updatedAt(LocalDateTime.now())
                         .build();
 

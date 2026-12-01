@@ -32,6 +32,11 @@ public class MetaController {
         List<MetaDeckDto> dtos = decks.stream().map(this::convertToDto).collect(Collectors.toList());
 
         model.addAttribute("decks", dtos);
+        // 분석 기준(게임 수·갱신 시각)은 한 번의 분석에서 모든 덱이 같은 값을 가진다
+        if (!decks.isEmpty()) {
+            model.addAttribute("analyzedGames", decks.get(0).getAnalyzedGames());
+            model.addAttribute("updatedAt", decks.get(0).getUpdatedAt());
+        }
         return "tft/meta";
     }
 
@@ -42,6 +47,7 @@ public class MetaController {
         dto.setWinRate(deck.getWinRate());
         dto.setTop4Rate(deck.getTop4Rate());
         dto.setPickRate(deck.getPickRate());
+        dto.setGames(deck.getGames());
         dto.setTier(deck.getTier());
 
         try {
@@ -61,39 +67,14 @@ public class MetaController {
             // 덱 이름 가공 (한글 시너지 + 핵심 캐리 유닛)
             String deckName = "";
             
-            // 1. 시너지 이름 추출 및 한글화 (더 유연한 파싱)
-            // deck.getName() 형식 예: "6 TFT16_Ambusher TFT16_Garen"
-            String fullRawName = deck.getName();
-            String[] parts = fullRawName.split(" ");
-            
-            String count = "";
-            String traitId = "";
-            
-            if (parts.length >= 2) {
-                // 첫 번째 파트가 숫자(시너지 개수)인 경우
-                if (parts[0].matches("[0-9]+")) {
-                    count = parts[0];
-                    traitId = parts[1].replace("TFT16_", "");
-                } else {
-                    // 숫자가 붙어 있는 경우 (예: "6TFT16_Ambusher")
-                    count = parts[0].replaceAll("[^0-9]", "");
-                    traitId = parts[0].replaceAll("[0-9]", "").replace("TFT16_", "").replace("_", "");
-                }
-            } else {
-                // 공백이 없는 경우
-                count = fullRawName.replaceAll("[^0-9]", "");
-                traitId = fullRawName.replaceAll("[0-9]", "").replace("TFT16_", "").replace("_", "");
-            }
-            
-            // 한글 시너지명 찾기
-            String koTrait = staticDataService.getTraitKoName("TFT16_" + traitId);
-            if (koTrait.equals("TFT16_" + traitId)) {
-                koTrait = staticDataService.getTraitKoName(traitId);
-            }
-            
-            // 최종 덱 이름 조합 (예: 6 매복자)
-            deckName = (count.isEmpty() ? "" : count + " ") + koTrait;
-            dto.setMainTraitIcon(staticDataService.getTraitIconUrl("TFT16_" + traitId));
+            // 1. 시너지 이름 한글화. deck.getName() 형식: "11 DA_18_Elderwood DA_18_GnarSmall" (개수 시너지ID 캐리)
+            String[] parts = deck.getName().split(" ");
+            String count = parts[0].matches("[0-9]+") ? parts[0] : "";
+            String traitId = parts.length > 1 ? parts[1] : "";
+
+            // 최종 덱 이름 조합 (예: 11 고목)
+            deckName = (count.isEmpty() ? "" : count + " ") + staticDataService.getTraitKoName(traitId);
+            dto.setMainTraitIcon(staticDataService.getTraitIconUrl(traitId));
 
             // 2. 캐리 유닛(아이템이 가장 많은 유닛) 찾아서 이름에 추가
             UnitInfoInput carryUnit = unitInputs.stream()
@@ -138,6 +119,7 @@ public class MetaController {
         private double winRate;
         private double top4Rate;
         private double pickRate;
+        private int games;
         private String tier;
         private List<UnitDto> coreUnits;
         private List<TraitDto> traits;
