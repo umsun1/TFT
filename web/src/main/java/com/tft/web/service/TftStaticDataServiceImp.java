@@ -113,7 +113,7 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
             String realId = unitNode.get("id").asText(); // "TFT15_Aatrox"
 
             // 지난 세트 경기의 챔피언도 보여야 하므로 전 세트를 담는다.
-            // 배치툴 목록(allChampions)은 CDragon의 현재 세트로 만든다 (loadCDragonData)
+            // 배치툴 목록(allChampions)은 우선 DDragon으로 채우고, CDragon이 같은 세트면 교체한다 (loadCDragonData)
             String imgFull = unitNode.get("image").get("full").asText();
             String koName = unitNode.get("name").asText();
             int cost = unitNode.has("tier") ? unitNode.get("tier").asInt() : 1;
@@ -121,7 +121,18 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
             unitMap.put(realId, imgFull);
             unitNameMap.put(realId, koName);
             unitCostMap.put(realId, cost);
+
+            // image.icon은 정사각형 얼굴, image.full은 가로 스플래시
+            allChampions.add(com.tft.web.model.dto.ChampionDto.builder()
+                    .id(realId)
+                    .name(koName)
+                    .cost(cost)
+                    .imgUrl("https://ddragon.leagueoflegends.com/cdn/" + VERSION + "/img/tft-champion/"
+                            + unitNode.get("image").path("icon").asText(imgFull))
+                    .traits(java.util.List.of())
+                    .build());
         });
+        allChampions.sort(java.util.Comparator.comparingInt(com.tft.web.model.dto.ChampionDto::getCost));
 
         // 티버 수동 추가 (소환수라 JSON에 없을 수 있음) (16시즌 끝나서 무의미해짐)
         // if (allChampions.stream().noneMatch(c ->
@@ -263,7 +274,8 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
                         }
                     }
                 });
-                for (com.tft.web.model.dto.ChampionDto c : currentSetChampions(sets, this::getUnitImgUrl)) {
+                java.util.List<com.tft.web.model.dto.ChampionDto> cdragon = currentSetChampions(sets, this::getUnitImgUrl);
+                for (com.tft.web.model.dto.ChampionDto c : cdragon) {
                     UnitDetailData d = unitDetailMap.get(c.getId());
                     if (d != null) {
                         c.setSkillName(d.skillName);
@@ -272,8 +284,8 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
                         c.setInitialMana(d.initialMana);
                         c.setMana(d.mana);
                     }
-                    allChampions.add(c);
                 }
+                allChampions = boardChampions(allChampions, cdragon);
             }
             System.out.println("- CDragon 정적 데이터(설명) 로드 완료, 배치툴 챔피언 " + allChampions.size() + "명");
         } catch (Exception e) {
@@ -282,7 +294,19 @@ public class TftStaticDataServiceImp implements TftStaticDataService {
     }
 
     /**
-     * 배치툴에 보여 줄 현재 세트 챔피언. CDragon sets 중 번호가 가장 큰 세트를 현재 세트로 본다.
+     * CDragon에는 시너지·스킬이 있지만 새 세트 반영이 DDragon보다 늦을 수 있다(시즌 19 첫날).
+     * 두 목록이 겹치면 같은 세트이므로 CDragon을, 아니면 DDragon을 쓴다.
+     */
+    static java.util.List<com.tft.web.model.dto.ChampionDto> boardChampions(
+            java.util.List<com.tft.web.model.dto.ChampionDto> ddragon,
+            java.util.List<com.tft.web.model.dto.ChampionDto> cdragon) {
+        java.util.Set<String> ids = ddragon.stream()
+                .map(com.tft.web.model.dto.ChampionDto::getId).collect(java.util.stream.Collectors.toSet());
+        return ddragon.isEmpty() || cdragon.stream().anyMatch(c -> ids.contains(c.getId())) ? cdragon : ddragon;
+    }
+
+    /**
+     * CDragon의 최신 세트 챔피언. CDragon sets 중 번호가 가장 큰 세트를 현재 세트로 본다.
      * 코스트 1~5이고 시너지가 있는 챔피언만 남겨 소환수·훈련 봇 등을 뺀다.
      */
     static java.util.List<com.tft.web.model.dto.ChampionDto> currentSetChampions(

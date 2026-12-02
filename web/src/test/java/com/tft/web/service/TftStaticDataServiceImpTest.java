@@ -38,4 +38,19 @@ class TftStaticDataServiceImpTest {
                 "https://raw.communitydragon.org/latest/game/assets/characters/tft18_one/skins/base/images/one_splash_tile.png");
         assertThat(champions.get(1).getImgUrl()).isEqualTo("img/DA_Five");
     }
+
+    @Test
+    void CDragon이_아직_지난_세트면_DDragon_목록을_쓴다() {
+        List<ChampionDto> ddragon = List.of(champion("DA_Gnar19"), champion("DA_Zoe19"));
+        List<ChampionDto> oldSet = List.of(champion("DA_18_Xayah"));
+        List<ChampionDto> sameSet = List.of(champion("DA_Gnar19"));
+
+        assertThat(TftStaticDataServiceImp.boardChampions(ddragon, oldSet)).isSameAs(ddragon);
+        assertThat(TftStaticDataServiceImp.boardChampions(ddragon, sameSet)).isSameAs(sameSet);
+        assertThat(TftStaticDataServiceImp.boardChampions(List.of(), oldSet)).isSameAs(oldSet);
+    }
+
+    private static ChampionDto champion(String id) {
+        return ChampionDto.builder().id(id).build();
+    }
 }
