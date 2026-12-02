@@ -36,6 +36,9 @@ public class MatchFetchService {
     @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
     private String seasonStart;
 
+    @org.springframework.beans.factory.annotation.Value("${tft.season.set-number}")
+    private Integer setNumber;
+
     // 트랜잭션은 저장 단계(MatchDetailSaveService)에만 둔다. 여기서 열면 외부 API 호출 동안 DB 커넥션을 잡고 있게 된다.
     public void fetchNext() {
         // 한도가 찼거나 429로 차단된 동안에는 작업을 꺼내지 않고 이번 주기를 건너뜁니다.
@@ -147,7 +150,8 @@ public class MatchFetchService {
         java.util.List<String> existingGaIds = gameInfoRepository.findExistingGaIds(allMatchIds);
         java.util.Set<String> finishedGameSet = new java.util.HashSet<>(existingGaIds);
 
-        int newPriority = (int) queue.priority - 1;
+        // 검색(999)은 다른 검색의 목록 조회를 막지 않게 뒤로, 정기 수집은 경기부터 저장하도록 앞으로 둔다
+        int newPriority = (int) queue.priority + (queue.priority >= 999 ? -1 : 1);
         int pushedCount = 0;
 
         // 3. 필터링 후 Redis 큐로 푸시
@@ -168,8 +172,12 @@ public class MatchFetchService {
     public void processMatch(RedisQueueService.QueueTask queue) {
         log.info("Fetching details for MatchID={}", queue.id);
         RiotMatchDetailResponse response = riotMatchClient.fetchMatchDetail(queue.id);
-        if (response != null) {
-            matchDetailSaveService.save(response);
+        if (response == null) return;
+        if (!setNumber.equals(response.getInfo().getTft_set_number())) {
+            log.info("Skip match of set {}: {}", response.getInfo().getTft_set_number(), queue.id);
+            return;
         }
+        matchDetailSaveService.save(response);
+        response.getMetadata().getParticipants().forEach(redisQueueService::pushDiscoveredSummoner);
     }
 }

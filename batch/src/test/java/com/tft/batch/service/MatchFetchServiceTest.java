@@ -42,19 +42,54 @@ class MatchFetchServiceTest {
         service = new MatchFetchService(queue, matchClient, mock(RiotSummonerClient.class), saveService,
                 mock(GameInfoRepository.class), rateLimiter, mock(RiotLeagueClient.class),
                 mock(LpHistoryRepository.class));
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "seasonStart", "2026-12-02T06:00:00");
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "setNumber", 19);
         when(queue.popTask()).thenReturn(new RedisQueueService.QueueTask("KR_1", "MATCH", 99));
     }
 
     @Test
-    void savesMatchAndClearsRetryCountOnSuccess() {
-        RiotMatchDetailResponse response = new RiotMatchDetailResponse();
+    void savesMatchAndClearsRetryCountOnSuccess() throws Exception {
+        RiotMatchDetailResponse response = matchOfSet(19);
         when(matchClient.fetchMatchDetail("KR_1")).thenReturn(response);
 
         service.fetchNext();
 
         verify(saveService).save(response);
+        verify(queue).pushDiscoveredSummoner("p1");
+        verify(queue).pushDiscoveredSummoner("p2");
         verify(queue).clearRetry(any());
         verify(queue, never()).pushTask(anyString(), anyString(), anyDouble());
+    }
+
+    @Test
+    void skipsMatchOfAnotherSet() throws Exception {
+        RiotMatchDetailResponse lastSeason = matchOfSet(18);
+        when(matchClient.fetchMatchDetail("KR_1")).thenReturn(lastSeason);
+
+        service.fetchNext();
+
+        verify(saveService, never()).save(any());
+        verify(queue, never()).pushDiscoveredSummoner(anyString());
+    }
+
+    @Test
+    void periodicMatchesGoBeforeSummonersButSearchedMatchesGoAfter() {
+        when(matchClient.fetchMatchIds(anyString(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyInt(), any())).thenReturn(java.util.List.of("KR_9"));
+
+        when(queue.popTask()).thenReturn(new RedisQueueService.QueueTask("p1", "SUMMONER", 10));
+        service.fetchNext();
+        verify(queue).pushTask("KR_9", "MATCH", 11);
+
+        when(queue.popTask()).thenReturn(new RedisQueueService.QueueTask("p1", "SUMMONER", 999));
+        service.fetchNext();
+        verify(queue).pushTask("KR_9", "MATCH", 998);
+    }
+
+    private static RiotMatchDetailResponse matchOfSet(int set) throws Exception {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readValue(
+                "{\"metadata\":{\"participants\":[\"p1\",\"p2\"]},\"info\":{\"tft_set_number\":" + set + "}}",
+                RiotMatchDetailResponse.class);
     }
 
     @Test
