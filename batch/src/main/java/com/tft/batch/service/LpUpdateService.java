@@ -7,7 +7,6 @@ import com.tft.batch.repository.LpHistoryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -20,11 +19,17 @@ public class LpUpdateService {
     private final LpHistoryRepository lpHistoryRepository;
     private final RiotLeagueClient riotLeagueClient;
 
-    @Transactional
+    @org.springframework.beans.factory.annotation.Value("${tft.season.start}")
+    private String seasonStart;
+
+    // 전체를 한 트랜잭션으로 묶지 않는다: 수천 명에 몇 시간이 걸려 끝날 때까지 커밋되지 않고, 재시작하면 모두 사라진다
     public void updateActiveSummonersLp() {
         // 1. Get PUUIDs active in the last 24 hours
         LocalDateTime oneDayAgo = LocalDateTime.now().minusDays(1);
-        List<String> activePuuids = lpHistoryRepository.findDistinctPuuidByCreatedAtAfter(oneDayAgo);
+        // 지난 시즌 기록만 있는 사람은 추적하지 않는다
+        LocalDateTime season = LocalDateTime.parse(seasonStart);
+        List<String> activePuuids = lpHistoryRepository.findDistinctPuuidByCreatedAtAfter(
+                oneDayAgo.isAfter(season) ? oneDayAgo : season);
 
         log.info("Found {} active summoners to track LP.", activePuuids.size());
 
